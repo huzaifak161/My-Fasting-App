@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="My Fasting Companion" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>My Fasting Companion</title>
+  <style>
+    :root { --bg:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#6e6e73; --accent:#0d9488; --soft:#ccfbf1; --border:#e5e5ea; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif; background:var(--bg); color:var(--text); padding:16px 16px calc(92px + env(safe-area-inset-bottom)); padding-top:calc(16px + env(safe-area-inset-top)); }
+    .wrap { max-width:500px; margin:0 auto; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px; margin-bottom:12px; }
+    .row { display:flex; gap:8px; }
+    .between { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    label { display:block; font-size:12px; color:var(--muted); margin:8px 0 4px; }
+    input,select { width:100%; padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); font-size:15px; }
+    button { width:100%; padding:12px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:600; font-size:15px; cursor:pointer; }
+    .sec { background:var(--bg); color:var(--text); border:1px solid var(--border); }
+    .badge { background:var(--soft); color:var(--accent); padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .timer { font-size:38px; font-weight:800; font-variant-numeric:tabular-nums; text-align:center; margin:8px 0; }
+    .bar { height:10px; background:var(--border); border-radius:999px; overflow:hidden; margin-top:8px; }
+    .bar > i { display:block; height:100%; background:var(--accent); width:0%; transition:width .4s ease; }
+    .nav { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--border); display:flex; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); gap:6px; z-index:20; }
+    .nav button { background:transparent; color:var(--muted); padding:8px 4px; font-size:12px; }
+    .nav button.active { color:var(--accent); background:var(--soft); }
+    .hide { display:none !important; }
+    .item { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; }
+    .item:last-child { border-bottom:none; }
+    .toast { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); background:#1c1c1e; color:#fff; padding:9px 16px; border-radius:999px; font-size:13px; font-weight:600; z-index:99; display:none; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="wrap">
+    <div id="quizCard" class="card hide">
+      <h2 style="margin:0 0 4px;">First-Time Fasting Quiz</h2>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">Personalizes your fasting window, BMI, water & calorie targets.</div>
+      <div class="grid2">
+        <div><label>Weight (kg)</label><input id="qW" type="number" step="0.1" value="90" /></div>
+        <div><label>Height (cm)</label><input id="qH" type="number" step="0.1" value="173" /></div>
+      </div>
+      <div class="grid2">
+        <div><label>Goal Weight (kg)</label><input id="qG" type="number" step="0.1" value="75" /></div>
+        <div><label>Usual Dinner Time</label><input id="qD" type="time" value="21:00" /></div>
+      </div>
+      <label>Experience</label>
+      <select id="qE">
+        <option value="beginner">Beginner (gentle 12:12 start)</option>
+        <option value="some">Some experience (14:10 ready)</option>
+        <option value="experienced">Experienced (16:8 FitFast)</option>
+      </select>
+      <button id="qSave" type="button" style="margin-top:12px;">Generate My Plan</button>
+    </div>
+
+    <div id="view-home">
+      <div class="card">
+        <div class="between"><strong id="planBadge">12:12 Plan</strong><span class="badge" id="statusBadge">Fasting</span></div>
+        <div class="timer" id="countdown">00:00:00</div>
+        <div id="windowText" style="text-align:center;font-size:13px;color:var(--muted);"></div>
+        <div class="bar"><i id="timerBar"></i></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><div style="font-size:12px;color:var(--muted);">Weight & BMI</div><div style="font-size:22px;font-weight:700;" id="kpiW">--</div><div style="font-size:12px;color:var(--accent);" id="kpiBmi">BMI --</div></div>
+        <div class="card"><div style="font-size:12px;color:var(--muted);">Water Today</div><div style="font-size:22px;font-weight:700;" id="kpiWater">0 ml</div><button type="button" class="sec" style="margin-top:8px;padding:8px;" onclick="MFC.addWater(250)">+ 250 ml</button></div>
+      </div>
+      <div class="card">
+        <div class="between"><strong>Meals & Calories</strong><span id="kpiCals">0 kcal</span></div>
+        <div class="row" style="margin-top:8px;">
+          <input id="mealName" placeholder="Food name" />
+          <input id="mealCal" type="number" placeholder="kcal" style="max-width:96px;" />
+          <button type="button" style="max-width:74px;" onclick="MFC.addMeal()">Add</button>
+        </div>
+        <div id="mealList" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div id="view-progress" class="hide">
+      <div class="card">
+        <strong>Log Weight</strong>
+        <div class="row" style="margin-top:8px;">
+          <input id="wInput" type="number" step="0.1" placeholder="kg" />
+          <button type="button" style="max-width:96px;" onclick="MFC.addWeight()">Save</button>
+        </div>
+        <div id="wList" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <div id="view-settings" class="hide">
+      <div class="card">
+        <strong>Schedule & Backup</strong>
+        <div class="grid2" style="margin-top:10px;">
+          <button type="button" class="sec" onclick="MFC.setPreset('21:00','09:00')">Winter 12:12</button>
+          <button type="button" class="sec" onclick="MFC.setPreset('22:00','10:00')">Summer 12:12</button>
+          <button type="button" class="sec" onclick="MFC.setPreset('21:00','11:00')">14:10</button>
+          <button type="button" class="sec" onclick="MFC.setPreset('21:00','13:00')">16:8</button>
+        </div>
+        <button type="button" style="margin-top:12px;" onclick="MFC.openQuiz()">Retake Setup Quiz</button>
+        <button type="button" class="sec" style="margin-top:8px;" onclick="MFC.backup()">Back Up My Data (JSON)</button>
+        <input type="file" accept=".json,application/json" style="margin-top:8px;" onchange="MFC.restore(event)" />
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button type="button" id="tab-home" class="active" onclick="MFC.tab('home')">Home</button>
+    <button type="button" id="tab-progress" onclick="MFC.tab('progress')">Weight</button>
+    <button type="button" id="tab-settings" onclick="MFC.tab('settings')">Settings</button>
+  </nav>
+
+  <script>
+    (() => {
+      const KEY = "mfc_single_v1";
+      const today = () => new Date().toISOString().slice(0, 10);
+      const def = () => ({
+        onboarded: false, weight: 90, goal: 75, height: 173,
+        waterTarget: 2750, calTarget: 2000,
+        start: "21:00", end: "09:00", ratio: "12:12",
+        weights: [{ d: today(), w: 90 }], water: [], meals: []
+      });
+      let s = { ...def(), ...JSON.parse(localStorage.getItem(KEY) || "{}") };
+      const save = () => localStorage.setItem(KEY, JSON.stringify(s));
+      const toast = msg => {
+        const el = document.getElementById("toast");
+        el.textContent = msg; el.style.display = "block";
+        clearTimeout(toast._t); toast._t = setTimeout(() => { el.style.display = "none"; }, 1800);
+      };
+      const toMin = t => { const [h, m] = (t || "21:00").split(":").map(Number); return (Number.isFinite(h) ? h : 21) * 60 + (Number.isFinite(m) ? m : 0); };
+      const addHrs = (t, h) => { const x = ((toMin(t) + h * 60) % 1440 + 1440) % 1440; return `${String(Math.floor(x/60)).padStart(2,"0")}:${String(x%60).padStart(2,"0")}`; };
+      const fmt12 = t => {
+        const [hR, mR] = (t || "21:00").split(":").map(Number);
+        const h = Number.isFinite(hR) ? hR : 21, m = Number.isFinite(mR) ? mR : 0;
+        return `${h % 12 || 12}:${String(m).padStart(2,"0")} ${h >= 12 ? "PM" : "AM"}`;
+      };
+      const fmt = sec => [3600, 60, 1].map((u, i) => String(i ? Math.floor((sec % (u*60)) / u) : Math.floor(sec / u)).padStart(2, "0")).join(":");
+
+      const openQuiz = () => document.getElementById("quizCard").classList.remove("hide");
+      document.getElementById("qSave").onclick = () => {
+        const w = +document.getElementById("qW").value || 90;
+        const h = +document.getElementById("qH").value || 173;
+        const g = +document.getElementById("qG").value || 75;
+        const d = document.getElementById("qD").value || "21:00";
+        const e = document.getElementById("qE").value;
+        const bmi = w / ((h / 100) ** 2);
+        const hrs = e === "experienced" && bmi >= 22 ? 16 : e === "some" && bmi >= 25 ? 14 : 12;
+        s = {
+          ...s, onboarded: true, weight: w, height: h, goal: g,
+          start: d, end: addHrs(d, hrs), ratio: `${hrs}:${24 - hrs}`,
+          waterTarget: Math.min(4000, Math.max(2000, Math.round(w * 30 / 250) * 250)),
+          calTarget: Math.max(1200, Math.round((w * 26 - (w > g ? 350 : 0)) / 50) * 50)
+        };
+        s.weights.push({ d: today(), w });
+        save(); document.getElementById("quizCard").classList.add("hide"); render(); tick(); toast("Plan ready!");
+      };
+
+      function render() {
+        const bmi = (s.weight / ((s.height / 100) ** 2)).toFixed(1);
+        const wSum = s.water.filter(x => x.d === today()).reduce((a, b) => a + b.ml, 0);
+        const mToday = s.meals.filter(x => x.d === today());
+        const cSum = mToday.reduce((a, b) => a + b.c, 0);
+        document.getElementById("planBadge").textContent = `${s.ratio} Plan`;
+        document.getElementById("kpiW").textContent = `${s.weight} kg`;
+        document.getElementById("kpiBmi").textContent = `BMI ${bmi} • Goal ${s.goal}`;
+        document.getElementById("kpiWater").textContent = `${wSum} / ${s.waterTarget} ml`;
+        document.getElementById("kpiCals").textContent = `${cSum} / ${s.calTarget} kcal`;
+        document.getElementById("mealList").innerHTML = mToday.slice(0, 5).map(m => `<div class="item"><span>${m.n}</span><strong>${m.c} kcal</strong></div>`).join("");
+        document.getElementById("wList").innerHTML = [...s.weights].reverse().slice(0, 8).map(x => `<div class="item"><span>${x.d}</span><strong>${x.w} kg</strong></div>`).join("");
+      }
+
+      function tick() {
+        const now = new Date(), cur = now.getHours()*3600 + now.getMinutes()*60 + now.getSeconds();
+        const st = toMin(s.start)*60, en = toMin(s.end)*60, day = 86400;
+        const fastLen = ((en - st) % day + day) % day || day, eatLen = day - fastLen;
+        const fasting = st < en ? (cur >= st && cur < en) : (cur >= st || cur < en);
+        const elapsed = fasting ? ((cur - st) % day + day) % day : ((cur - en) % day + day) % day;
+        const total = fasting ? fastLen : eatLen;
+        document.getElementById("statusBadge").textContent = fasting ? "You're Fasting" : "Eating Window";
+        document.getElementById("countdown").textContent = fmt(Math.max(0, total - elapsed));
+        document.getElementById("windowText").textContent = `${fmt12(s.start)} → ${fmt12(s.end)}`;
+        document.getElementById("timerBar").style.width = `${Math.min(100, (elapsed / total) * 100)}%`;
+      }
+
+      window.MFC = {
+        tab: t => ["home","progress","settings"].forEach(id => {
+          document.getElementById("view-" + id).classList.toggle("hide", id !== t);
+          document.getElementById("tab-" + id).classList.toggle("active", id === t);
+        }),
+        addWater: ml => { s.water.push({ d: today(), ml }); save(); render(); toast(`+${ml} ml`); },
+        addMeal: () => {
+          const nEl = document.getElementById("mealName"), cEl = document.getElementById("mealCal");
+          const n = nEl.value.trim(), c = +cEl.value || 0;
+          if (!n) return;
+          s.meals.unshift({ d: today(), n, c }); nEl.value = cEl.value = ""; save(); render(); toast("Meal saved");
+        },
+        addWeight: () => {
+          const wEl = document.getElementById("wInput"), w = +wEl.value;
+          if (!w) return;
+          s.weight = w; s.weights.push({ d: today(), w }); wEl.value = ""; save(); render(); toast("Weight saved");
+        },
+        setPreset: (start, end) => { s.start = start; s.end = end; save(); tick(); toast(`${fmt12(start)} → ${fmt12(end)}`); },
+        openQuiz,
+        backup: () => {
+          const f = new File([JSON.stringify(s, null, 2)], `MyFastingCompanion_Backup_${today()}.json`, { type: "application/json" });
+          if (navigator.canShare?.({ files: [f] })) return navigator.share({ files: [f] }).catch(() => {});
+          const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+        },
+        restore: e => {
+          const r = new FileReader();
+          r.onload = () => {
+            try { s = { ...def(), ...JSON.parse(r.result), onboarded: true }; save(); render(); tick(); toast("Restored!"); }
+            catch { toast("Invalid JSON"); }
+          };
+          r.readAsText(e.target.files[0]);
+        }
+      };
+
+      if ("serviceWorker" in navigator && location.protocol === "https:") {
+        const swCode = `const C='mfc-single-v1';self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll([location.href])));self.skipWaiting();});self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(res=>{const cp=res.clone();caches.open(C).then(c=>c.put(e.request,cp));return res;}).catch(()=>caches.match(location.href))));});`;
+        const blobUrl = URL.createObjectURL(new Blob([swCode], { type: "application/javascript" }));
+        navigator.serviceWorker.register(blobUrl).catch(() => {});
+      }
+
+      if (!s.onboarded) openQuiz();
+      render(); tick(); setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>
