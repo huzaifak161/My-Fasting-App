@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="My Fasting Companion" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>My Fasting Companion</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --accent: #0d9488;
+      --accent-soft: #ccfbf1;
+      --danger: #dc2626;
+      --border: #e5e5ea;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root.auto-theme {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --text: #f2f2f7;
+        --muted: #98989d;
+        --accent: #14b8a6;
+        --accent-soft: #134e4a;
+        --border: #2c2c2e;
+        --shadow: none;
+      }
+    }
+    :root.dark-theme {
+      --bg: #000000;
+      --card: #1c1c1e;
+      --text: #f2f2f7;
+      --muted: #98989d;
+      --accent: #14b8a6;
+      --accent-soft: #134e4a;
+      --border: #2c2c2e;
+      --shadow: none;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: calc(76px + env(safe-area-inset-bottom));
+      padding-top: env(safe-area-inset-top);
+    }
+    .container { max-width: 520px; margin: 0 auto; padding: 16px; }
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+    h1 { font-size: 26px; margin: 4px 0 2px; font-weight: 700; }
+    h2 { font-size: 18px; margin: 0 0 12px; font-weight: 600; }
+    .sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .stat-val { font-size: 22px; font-weight: 700; }
+    .stat-sub { font-size: 12px; color: var(--accent); margin-top: 2px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    /* Circular Timer */
+    .timer-wrap { display: flex; flex-direction: column; align-items: center; padding: 10px 0; }
+    .ring-box { position: relative; width: 220px; height: 220px; }
+    .ring-box svg { transform: rotate(-90deg); width: 220px; height: 220px; }
+    .ring-bg { fill: none; stroke: var(--border); stroke-width: 14; }
+    .ring-fg { fill: none; stroke: var(--accent); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+    .ring-center {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center;
+    }
+    .timer-state { font-size: 13px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+    .timer-main { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0; }
+    .timer-meta { font-size: 12px; color: var(--muted); }
+    /* Buttons & Inputs */
+    button, .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sec { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 8px 12px; font-size: 13px; width: auto; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .seg { display: flex; background: var(--bg); padding: 4px; border-radius: 12px; gap: 4px; margin-bottom: 12px; }
+    .seg button { background: transparent; color: var(--text); padding: 8px; font-size: 13px; }
+    .seg button.active { background: var(--card); box-shadow: var(--shadow); color: var(--accent); }
+    .progress-bar { width: 100%; height: 10px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+    .list-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid var(--border);
+    }
+    .list-item:last-child { border-bottom: none; }
+    .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .check-row:last-child { border-bottom: none; }
+    .check-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent); }
+    /* Bottom Nav */
+    .nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around;
+      padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
+      z-index: 100;
+    }
+    .nav button {
+      background: transparent; color: var(--muted);
+      padding: 4px; font-size: 11px; font-weight: 500;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      border-radius: 8px;
+    }
+    .nav button.active { color: var(--accent); font-weight: 700; }
+    .nav span.icon { font-size: 20px; }
+    .toast {
+      position: fixed; top: calc(16px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      background: #1c1c1e; color: #fff; padding: 10px 18px; border-radius: 99px;
+      font-size: 13px; font-weight: 600; z-index: 999; display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+  <div class="container">
+
+    <!-- HOME TAB -->
+    <section id="tab-home" class="tab-view active">
+      <div class="row-between">
+        <div>
+          <h1 id="greeting">Hello</h1>
+          <div class="sub" id="todayDate"></div>
+        </div>
+        <span class="badge" id="scheduleBadge">Winter 12:12</span>
+      </div>
+
+      <div class="card timer-wrap">
+        <div class="ring-box">
+          <svg viewBox="0 0 220 220">
+            <circle class="ring-bg" cx="110" cy="110" r="96"></circle>
+            <circle id="timerRing" class="ring-fg" cx="110" cy="110" r="96" stroke-dasharray="603.18" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="ring-center">
+            <div class="timer-state" id="timerState">You’re Fasting</div>
+            <div class="timer-main" id="timerCountdown">00:00:00</div>
+            <div class="timer-meta" id="timerSub">0% complete</div>
+          </div>
+        </div>
+        <div class="timer-meta" id="timerWindow" style="margin-top:8px;"></div>
+        <div class="stat-sub" id="timerMotivation" style="text-align:center; margin-top:6px;"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="stat-label">Current Weight</div>
+          <div class="stat-val" id="dashWeight">116 kg</div>
+          <div class="stat-sub" id="dashLost">0.0 kg lost</div>
+        </div>
+        <div class="card">
+          <div class="stat-label">Current BMI</div>
+          <div class="stat-val" id="dashBmi">38.9</div>
+          <div class="stat-sub" id="dashGoal">Goal: 90 kg</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="stat-label">Water Today</div>
+          <div class="stat-val" id="dashWater">0 ml</div>
+          <div class="progress-bar"><div class="progress-fill" id="dashWaterBar" style="width:0%"></div></div>
+          <button class="btn-sm" style="margin-top:8px; width:100%;" onclick="addWater(250)">+ 250 ml</button>
+        </div>
+        <div class="card">
+          <div class="stat-label">Calories Today</div>
+          <div class="stat-val" id="dashCals">0</div>
+          <div class="stat-sub" id="dashCalGoal">Est. target: 2000</div>
+          <button class="btn-sm btn-sec" style="margin-top:8px; width:100%;" onclick="switchTab('progress')">+ Log Meal</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2 style="margin:0;">Daily Checklist</h2>
+          <span class="badge" id="checkPct">0%</span>
+        </div>
+        <div id="homeChecklist" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
+    <!-- FASTING TAB -->
+    <section id="tab-fasting" class="tab-view">
+      <h1>Fasting Schedule</h1>
+      <div class="sub">Switch anytime. Changes never happen automatically.</div>
+      <div class="card">
+        <div class="seg">
+          <button id="sched-winter" onclick="setSchedule('winter')">Winter</button>
+          <button id="sched-summer" onclick="setSchedule('summer')">Summer</button>
+          <button id="sched-custom" onclick="setSchedule('custom')">Custom</button>
+        </div>
+        <div id="scheduleInfo" class="sub" style="margin-bottom:8px;"></div>
+        <div id="customScheduleBox" style="display:none;">
+          <div class="grid-2">
+            <div>
+              <label>Fast Start</label>
+              <input type="time" id="customStart" />
+            </div>
+            <div>
+              <label>Fast End</label>
+              <input type="time" id="customEnd" />
+            </div>
+          </div>
+          <button style="margin-top:12px;" onclick="saveCustomSchedule()">Save Custom Schedule</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>FitFast Quick Presets</h2>
+        <div class="grid-2">
+          <button class="btn-sec" onclick="applyPreset('21:00','09:00')">12:12 (9 PM–9 AM)</button>
+          <button class="btn-sec" onclick="applyPreset('22:00','10:00')">12:12 (10 PM–10 AM)</button>
+          <button class="btn-sec" onclick="applyPreset('21:00','11:00')">14:10 (9 PM–11 AM)</button>
+          <button class="btn-sec" onclick="applyPreset('21:00','13:00')">16:8 (9 PM–1 PM)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Weight Progress to Goal</h2>
+        <div class="row-between">
+          <span id="progStartEnd" class="sub" style="margin:0;">116 kg → 90 kg</span>
+          <span id="progPctBadge" class="badge">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="goalProgressBar" style="width:0%"></div></div>
+      </div>
+    </section>
+
+    <!-- PROGRESS TAB -->
+    <section id="tab-progress" class="tab-view">
+      <h1>Progress</h1>
+      <div class="sub">Weight, milestones, meals, and weekly summary.</div>
+
+      <div class="card">
+        <h2>Log Weight</h2>
+        <div class="grid-2">
+          <div>
+            <label>Weight (kg)</label>
+            <input type="number" step="0.1" id="weightInput" placeholder="e.g. 115.5" />
+          </div>
+          <div>
+            <label>Date</label>
+            <input type="date" id="weightDate" />
+          </div>
+        </div>
+        <button style="margin-top:12px;" onclick="addWeight()">Save Weight</button>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2 style="margin:0;">Weight History</h2>
+          <select id="chartRange" style="width:auto; padding:6px 8px;" onchange="renderWeightChart()">
+            <option value="7">Weekly</option>
+            <option value="30">Monthly</option>
+            <option value="365">Yearly</option>
+          </select>
+        </div>
+        <canvas id="weightChart" height="190" style="margin-top:10px;"></canvas>
+        <div id="weightList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Milestones</h2>
+        <div id="milestonesList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Log Meal</h2>
+        <label>Food Name</label>
+        <input type="text" id="mealName" placeholder="e.g. Grilled chicken & salad" />
+        <div class="grid-2">
+          <div>
+            <label>Calories (kcal)</label>
+            <input type="number" id="mealCals" placeholder="450" />
+          </div>
+          <div>
+            <label>Category</label>
+            <select id="mealCat">
+              <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option><option>Other</option>
+            </select>
+          </div>
+        </div>
+        <button style="margin-top:12px;" onclick="addMeal()">Add Meal</button>
+        <div id="mealsList" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>7-Day Report</h2>
+        <div id="weeklyReport" class="sub" style="margin:0;"></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY TAB -->
+    <section id="tab-activity" class="tab-view">
+      <h1>Water & Activity</h1>
+      <div class="sub">Track hydration and daily movement.</div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2 style="margin:0;">Water Tracker</h2>
+          <span class="badge" id="waterTargetBadge">0 / 3000 ml</span>
+        </div>
+        <div class="progress-bar" style="margin:10px 0;"><div class="progress-fill" id="waterBar" style="width:0%"></div></div>
+        <div class="row">
+          <button onclick="addWater(250)">+ 250 ml</button>
+          <button class="btn-sec" onclick="addWater(500)">+ 500 ml</button>
+          <button class="btn-sec" style="width:auto;" onclick="undoWater()">Undo</button>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <input type="number" id="customWater" placeholder="Custom ml" />
+          <button class="btn-sec" style="width:auto;" onclick="addCustomWater()">Add</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Log Activity</h2>
+        <div class="grid-2">
+          <div>
+            <label>Type</label>
+            <select id="actType">
+              <option>Walking</option><option>Running</option><option>Cycling</option><option>Exercise</option><option>Gym</option><option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label>Duration (min)</label>
+            <input type="number" id="actDur" placeholder="30" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label>Distance (km, optional)</label>
+            <input type="number" step="0.1" id="actDist" placeholder="2.5" />
+          </div>
+          <div>
+            <label>Date</label>
+            <input type="date" id="actDate" />
+          </div>
+        </div>
+        <button style="margin-top:12px;" onclick="addActivity()">Save Activity</button>
+        <div id="activityList" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-view">
+      <h1>Settings</h1>
+      <div class="sub">Profile, goals, theme, and manual backup.</div>
+
+      <div class="card">
+        <h2>Profile & Targets</h2>
+        <div class="grid-2">
+          <div><label>Height (cm)</label><input type="number" step="0.1" id="profHeight" /></div>
+          <div><label>Goal Weight (kg)</label><input type="number" step="0.1" id="profGoal" /></div>
+        </div>
+        <div class="grid-2">
+          <div><label>Age</label><input type="number" id="profAge" placeholder="Optional" /></div>
+          <div>
+            <label>Activity Level</label>
+            <select id="profAct">
+              <option>Sedentary</option><option>Lightly active</option><option>Moderately active</option><option>Very active</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div><label>Daily Water (ml)</label><input type="number" id="profWater" /></div>
+          <div><label>Est. Calorie Target</label><input type="number" id="profCals" /></div>
+        </div>
+        <label>Theme</label>
+        <select id="profTheme" onchange="applyTheme(this.value)">
+          <option value="auto">Automatic (System)</option>
+          <option value="light">Light Mode</option>
+          <option value="dark">Dark Mode</option>
+        </select>
+        <button style="margin-top:12px;" onclick="saveProfile()">Save Profile</button>
+      </div>
+
+      <div class="card">
+        <h2>Backup & Restore</h2>
+        <div class="sub" style="margin-bottom:10px;">Creates a complete JSON backup file you can save directly to Google Drive via the iOS Share Sheet.</div>
+        <button onclick="backupData()">Back Up My Data</button>
+        <label style="margin-top:14px;">Restore from JSON Backup</label>
+        <input type="file" accept="application/json,.json" id="restoreFile" onchange="restoreData(event)" />
+      </div>
+
+      <div class="card">
+        <h2>Danger Zone</h2>
+        <button class="btn-danger" onclick="resetApp()">Reset All Data</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="nav">
+    <button class="active" onclick="switchTab('home')" id="nav-home"><span class="icon">🏠</span>Home</button>
+    <button onclick="switchTab('fasting')" id="nav-fasting"><span class="icon">⏱️</span>Fasting</button>
+    <button onclick="switchTab('progress')" id="nav-progress"><span class="icon">📊</span>Progress</button>
+    <button onclick="switchTab('activity')" id="nav-activity"><span class="icon">💧</span>Activity</button>
+    <button onclick="switchTab('settings')" id="nav-settings"><span class="icon">⚙️</span>Settings</button>
+  </nav>
+
+  <script>
+    const DB_KEY = "mfc_data_v1";
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    const defaultState = {
+      version: "1.0.0",
+      profile: {
+        startWeight: 116,
+        currentWeight: 116,
+        heightCm: 172.7,
+        age: "",
+        activityLevel: "Moderately active",
+        goalWeight: 90,
+        waterTarget: 3000,
+        calorieTarget: 2000,
+        theme: "auto"
+      },
+      schedule: {
+        mode: "winter",
+        winter: { start: "21:00", end: "09:00" },
+        summer: { start: "22:00", end: "10:00" },
+        custom: { start: "21:00", end: "11:00" }
+      },
+      weights: [{ id: 1, date: todayISO(), weight: 116 }],
+      milestones: [
+        { target: 110, achievedDate: null },
+        { target: 105, achievedDate: null },
+        { target: 100, achievedDate: null },
+        { target: 90, achievedDate: null }
+      ],
+      meals: [],
+      water: [],
+      activities: [],
+      checklists: {}
+    };
+
+    const defaultChecklistItems = [
+      "Completed fasting period",
+      "Recorded weight (optional)",
+      "Logged meals",
+      "Met water goal",
+      "Completed physical activity",
+      "Avoided unnecessary late-night snacking"
+    ];
+
+    let state = loadState();
+    let weightChartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) return structuredClone(defaultState);
+        return { ...structuredClone(defaultState), ...JSON.parse(raw) };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+    function saveState() {
+      localStorage.setItem(DB_KEY, JSON.stringify(state));
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => (el.style.display = "none"), 2200);
+    }
+    function applyTheme(mode) {
+      document.documentElement.className =
+        mode === "dark" ? "dark-theme" : mode === "light" ? "" : "auto-theme";
+    }
+    function switchTab(id) {
+      document.querySelectorAll(".tab-view").forEach((el) => el.classList.remove("active"));
+      document.getElementById("tab-" + id).classList.add("active");
+      document.querySelectorAll(".nav button").forEach((el) => el.classList.remove("active"));
+      document.getElementById("nav-" + id).classList.add("active");
+      if (id === "progress") renderWeightChart();
+    }
+
+    function calcBMI(w, hCm) {
+      const hm = hCm / 100;
+      return w / (hm * hm);
+    }
+    function parseHM(hm) {
+      const [h, m] = hm.split(":").map(Number);
+      return h * 60 + m;
+    }
+    function fmt12(hm) {
+      let [h, m] = hm.split(":").map(Number);
+      const ampm = h >= 12 ? "PM" : "AM";
+      h = h % 12 || 12;
+      return `${h}:${String(m).padStart(2, "0")} ${ampm}`;
+    }
+    function fmtDur(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+    }
+
+    function updateTimer() {
+      const mode = state.schedule.mode;
+      const cfg = state.schedule[mode];
+      const now = new Date();
+      const nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+      const startSec = parseHM(cfg.start) * 60;
+      const endSec = parseHM(cfg.end) * 60;
+      const day = 86400;
+
+      let fastLen = endSec - startSec;
+      if (fastLen <= 0) fastLen += day;
+      const eatLen = day - fastLen;
+
+      let isFasting = false;
+      let elapsed = 0;
+      if (startSec < endSec) {
+        isFasting = nowSec >= startSec && nowSec < endSec;
+        elapsed = isFasting ? nowSec - startSec : (nowSec - endSec + day) % day;
+      } else {
+        isFasting = nowSec >= startSec || nowSec < endSec;
+        elapsed = isFasting ? (nowSec - startSec + day) % day : nowSec - endSec;
+      }
+
+      const total = isFasting ? fastLen : eatLen;
+      const remain = Math.max(0, total - elapsed);
+      const pct = Math.min(100, Math.round((elapsed / total) * 100));
+
+      const fastHrs = (fastLen / 3600).toFixed(fastLen % 3600 === 0 ? 0 : 1);
+      const eatHrs = (eatLen / 3600).toFixed(eatLen % 3600 === 0 ? 0 : 1);
+      document.getElementById("scheduleBadge").textContent =
+        `${mode[0].toUpperCase() + mode.slice(1)} ${fastHrs}:${eatHrs}`;
+      document.getElementById("timerState").textContent = isFasting ? "You’re Fasting" : "Eating Window";
+      document.getElementById("timerCountdown").textContent = fmtDur(remain);
+      document.getElementById("timerSub").textContent = `${pct}% complete • ${fmtDur(elapsed)} elapsed`;
+      document.getElementById("timerWindow").textContent = isFasting
+        ? `Fast: ${fmt12(cfg.start)} → ${fmt12(cfg.end)}`
+        : `Next fast starts at ${fmt12(cfg.start)}`;
+      document.getElementById("timerMotivation").textContent = isFasting
+        ? "Stay hydrated — water, plain tea, or black coffee keep your fast clean."
+        : "Fuel up with protein and fiber to stay satisfied.";
+
+      const circ = 603.18;
+      document.getElementById("timerRing").style.strokeDashoffset = circ * (1 - pct / 100);
+    }
+
+    function setSchedule(mode) {
+      state.schedule.mode = mode;
+      saveState();
+      renderAll();
+      toast(`Switched to ${mode} schedule`);
+    }
+    function saveCustomSchedule() {
+      const s = document.getElementById("customStart").value;
+      const e = document.getElementById("customEnd").value;
+      if (!s || !e) return toast("Select start and end times");
+      state.schedule.custom = { start: s, end: e };
+      state.schedule.mode = "custom";
+      saveState();
+      renderAll();
+      toast("Custom schedule saved");
+    }
+    function applyPreset(s, e) {
+      state.schedule.custom = { start: s, end: e };
+      state.schedule.mode = "custom";
+      saveState();
+      renderAll();
+      toast(`Preset ${fmt12(s)}–${fmt12(e)} saved`);
+    }
+
+    function addWeight() {
+      const w = parseFloat(document.getElementById("weightInput").value);
+      const d = document.getElementById("weightDate").value || todayISO();
+      if (!w || w < 30 || w > 350) return toast("Enter a valid weight");
+      state.weights.push({ id: Date.now(), date: d, weight: w });
+      state.weights.sort((a, b) => a.date.localeCompare(b.date));
+      state.profile.currentWeight = state.weights[state.weights.length - 1].weight;
+      state.milestones.forEach((m) => {
+        if (!m.achievedDate && state.profile.currentWeight <= m.target) m.achievedDate = d;
+      });
+      document.getElementById("weightInput").value = "";
+      saveState();
+      renderAll();
+      toast("Weight saved");
+    }
+    function deleteWeight(id) {
+      if (!confirm("Delete this weight entry?")) return;
+      state.weights = state.weights.filter((x) => x.id !== id);
+      if (state.weights.length) state.profile.currentWeight = state.weights[state.weights.length - 1].weight;
+      saveState();
+      renderAll();
+    }
+
+    function addMeal() {
+      const name = document.getElementById("mealName").value.trim();
+      const cals = parseInt(document.getElementById("mealCals").value, 10) || 0;
+      const cat = document.getElementById("mealCat").value;
+      if (!name) return toast("Enter a food name");
+      state.meals.unshift({ id: Date.now(), date: todayISO(), name, cals, cat });
+      document.getElementById("mealName").value = "";
+      document.getElementById("mealCals").value = "";
+      saveState();
+      renderAll();
+      toast("Meal logged");
+    }
+    function deleteMeal(id) {
+      state.meals = state.meals.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function addWater(ml) {
+      state.water.push({ id: Date.now(), date: todayISO(), ml });
+      saveState();
+      renderAll();
+      toast(`+${ml} ml water added`);
+    }
+    function addCustomWater() {
+      const ml = parseInt(document.getElementById("customWater").value, 10);
+      if (!ml || ml <= 0) return;
+      document.getElementById("customWater").value = "";
+      addWater(ml);
+    }
+    function undoWater() {
+      const idx = [...state.water].reverse().findIndex((x) => x.date === todayISO());
+      if (idx === -1) return toast("No water entry today");
+      state.water.splice(state.water.length - 1 - idx, 1);
+      saveState();
+      renderAll();
+      toast("Last water entry removed");
+    }
+
+    function addActivity() {
+      const type = document.getElementById("actType").value;
+      const dur = parseInt(document.getElementById("actDur").value, 10);
+      const dist = parseFloat(document.getElementById("actDist").value) || 0;
+      const date = document.getElementById("actDate").value || todayISO();
+      if (!dur || dur <= 0) return toast("Enter duration in minutes");
+      state.activities.unshift({ id: Date.now(), date, type, dur, dist });
+      document.getElementById("actDur").value = "";
+      document.getElementById("actDist").value = "";
+      saveState();
+      renderAll();
+      toast("Activity saved");
+    }
+    function deleteActivity(id) {
+      state.activities = state.activities.filter((x) => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function getTodayChecklist() {
+      const d = todayISO();
+      if (!state.checklists[d]) {
+        state.checklists[d] = defaultChecklistItems.map((text) => ({ text, done: false }));
+      }
+      return state.checklists[d];
+    }
+    function toggleCheck(i) {
+      const list = getTodayChecklist();
+      list[i].done = !list[i].done;
+      saveState();
+      renderAll();
+    }
+
+    function saveProfile() {
+      state.profile.heightCm = parseFloat(document.getElementById("profHeight").value) || 172.7;
+      state.profile.goalWeight = parseFloat(document.getElementById("profGoal").value) || 90;
+      state.profile.age = document.getElementById("profAge").value;
+      state.profile.activityLevel = document.getElementById("profAct").value;
+      state.profile.waterTarget = parseInt(document.getElementById("profWater").value, 10) || 3000;
+      state.profile.calorieTarget = parseInt(document.getElementById("profCals").value, 10) || 2000;
+      state.profile.theme = document.getElementById("profTheme").value;
+      applyTheme(state.profile.theme);
+      saveState();
+      renderAll();
+      toast("Profile updated");
+    }
+
+    async function backupData() {
+      const filename = `MyFastingCompanion_Backup_${todayISO()}.json`;
+      const payload = JSON.stringify({ backupDate: new Date().toISOString(), app: "My Fasting Companion", data: state }, null, 2);
+      const blob = new Blob([payload], { type: "application/json" });
+      const file = new File([blob], filename, { type: "application/json" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: filename });
+          toast("Backup shared!");
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      toast("Backup downloaded");
+    }
+
+    function restoreData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const restored = parsed.data || parsed;
+          if (!restored.profile || !restored.schedule) throw new Error("Invalid format");
+          const dt = parsed.backupDate ? new Date(parsed.backupDate).toLocaleString() : "Unknown date";
+          if (!confirm(`Restore backup from ${dt}? This will replace current data.`)) return;
+          state = restored;
+          saveState();
+          applyTheme(state.profile.theme || "auto");
+          renderAll();
+          toast("Backup restored!");
+        } catch {
+          toast("Invalid backup file");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function resetApp() {
+      if (!confirm("Reset ALL app data? This cannot be undone.")) return;
+      state = structuredClone(defaultState);
+      saveState();
+      renderAll();
+      toast("App reset");
+    }
+
+    function renderWeightChart() {
+      const days = parseInt(document.getElementById("chartRange").value, 10);
+      const cutoff = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+      const rows = state.weights.filter((w) => w.date >= cutoff);
+      const ctx = document.getElementById("weightChart").getContext("2d");
+      if (weightChartInstance) weightChartInstance.destroy();
+      weightChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: rows.map((r) => r.date),
+          datasets: [{
+            label: "Weight (kg)",
+            data: rows.map((r) => r.weight),
+            borderColor: "#0d9488",
+            backgroundColor: "rgba(13,148,136,0.12)",
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function renderAll() {
+      const now = new Date();
+      const hr = now.getHours();
+      document.getElementById("greeting").textContent = hr < 12 ? "Good Morning" : hr < 18 ? "Good Afternoon" : "Good Evening";
+      document.getElementById("todayDate").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+      const p = state.profile;
+      const lost = Math.max(0, p.startWeight - p.currentWeight);
+      const totalToLose = Math.max(1, p.startWeight - p.goalWeight);
+      const goalPct = Math.min(100, Math.round((lost / totalToLose) * 100));
+
+      document.getElementById("dashWeight").textContent = `${p.currentWeight} kg`;
+      document.getElementById("dashLost").textContent = `${lost.toFixed(1)} kg lost`;
+      document.getElementById("dashBmi").textContent = calcBMI(p.currentWeight, p.heightCm).toFixed(1);
+      document.getElementById("dashGoal").textContent = `Goal: ${p.goalWeight} kg`;
+      document.getElementById("progStartEnd").textContent = `${p.startWeight} kg → ${p.goalWeight} kg`;
+      document.getElementById("progPctBadge").textContent = `${goalPct}%`;
+      document.getElementById("goalProgressBar").style.width = `${goalPct}%`;
+
+      const waterToday = state.water.filter((x) => x.date === todayISO()).reduce((s, x) => s + x.ml, 0);
+      const wPct = Math.min(100, Math.round((waterToday / p.waterTarget) * 100));
+      document.getElementById("dashWater").textContent = `${waterToday} ml`;
+      document.getElementById("dashWaterBar").style.width = `${wPct}%`;
+      document.getElementById("waterTargetBadge").textContent = `${waterToday} / ${p.waterTarget} ml`;
+      document.getElementById("waterBar").style.width = `${wPct}%`;
+
+      const todayMeals = state.meals.filter((x) => x.date === todayISO());
+      const calsToday = todayMeals.reduce((s, x) => s + x.cals, 0);
+      document.getElementById("dashCals").textContent = `${calsToday}`;
+      document.getElementById("dashCalGoal").textContent = `Est. target: ${p.calorieTarget}`;
+
+      // Schedule tab
+      ["winter", "summer", "custom"].forEach((m) => {
+        document.getElementById("sched-" + m).classList.toggle("active", state.schedule.mode === m);
+      });
+      const cfg = state.schedule[state.schedule.mode];
+      document.getElementById("scheduleInfo").textContent = `Current: Fast ${fmt12(cfg.start)} → ${fmt12(cfg.end)}`;
+      document.getElementById("customScheduleBox").style.display = state.schedule.mode === "custom" ? "block" : "none";
+      document.getElementById("customStart").value = state.schedule.custom.start;
+      document.getElementById("customEnd").value = state.schedule.custom.end;
+
+      // Checklist
+      const list = getTodayChecklist();
+      const doneCount = list.filter((x) => x.done).length;
+      document.getElementById("checkPct").textContent = `${Math.round((doneCount / list.length) * 100)}%`;
+      document.getElementById("homeChecklist").innerHTML = list.map((it, i) => `
+        <div class="check-row" onclick="toggleCheck(${i})">
+          <input type="checkbox" ${it.done ? "checked" : ""} />
+          <span style="${it.done ? "text-decoration:line-through;color:var(--muted)" : ""}">${it.text}</span>
+        </div>`).join("");
+
+      // Weight list
+      document.getElementById("weightList").innerHTML = [...state.weights].reverse().slice(0, 6).map((w) => `
+        <div class="list-item">
+          <div><strong>${w.weight} kg</strong><div class="stat-label">${w.date}</div></div>
+          <button class="btn-sec btn-sm" onclick="deleteWeight(${w.id})">Delete</button>
+        </div>`).join("");
+
+      // Milestones
+      document.getElementById("milestonesList").innerHTML = state.milestones.map((m) => {
+        const rem = Math.max(0, p.currentWeight - m.target).toFixed(1);
+        return `
+        <div class="list-item">
+          <div><strong>${m.target} kg</strong><div class="stat-label">${m.achievedDate ? `Achieved ${m.achievedDate}` : `${rem} kg to go`}</div></div>
+          <span class="badge">${m.achievedDate ? "Done" : "Active"}</span>
+        </div>`;
+      }).join("");
+
+      // Meals
+      document.getElementById("mealsList").innerHTML = todayMeals.map((m) => `
+        <div class="list-item">
+          <div><strong>${m.name}</strong><div class="stat-label">${m.cat} • ${m.cals} kcal</div></div>
+          <button class="btn-sec btn-sm" onclick="deleteMeal(${m.id})">Delete</button>
+        </div>`).join("") || `<div class="sub" style="margin:0;">No meals logged today.</div>`;
+
+      // Activities
+      document.getElementById("activityList").innerHTML = state.activities.slice(0, 8).map((a) => `
+        <div class="list-item">
+          <div><strong>${a.type} • ${a.dur} min</strong><div class="stat-label">${a.date}${a.dist ? ` • ${a.dist} km` : ""}</div></div>
+          <button class="btn-sec btn-sm" onclick="deleteActivity(${a.id})">Delete</button>
+        </div>`).join("") || `<div class="sub" style="margin:0;">No activities logged yet.</div>`;
+
+      // 7-day report
+      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const actMin = state.activities.filter((x) => x.date >= cutoff).reduce((s, x) => s + x.dur, 0);
+      const waterAvg = Math.round(state.water.filter((x) => x.date >= cutoff).reduce((s, x) => s + x.ml, 0) / 7);
+      document.getElementById("weeklyReport").innerHTML =
+        `Recorded activity (7d): <strong>${actMin} min</strong><br>Avg daily water (7d): <strong>${waterAvg} ml</strong><br>Total weight lost: <strong>${lost.toFixed(1)} kg</strong>`;
+
+      // Settings inputs
+      document.getElementById("profHeight").value = p.heightCm;
+      document.getElementById("profGoal").value = p.goalWeight;
+      document.getElementById("profAge").value = p.age;
+      document.getElementById("profAct").value = p.activityLevel;
+      document.getElementById("profWater").value = p.waterTarget;
+      document.getElementById("profCals").value = p.calorieTarget;
+      document.getElementById("profTheme").value = p.theme || "auto";
+
+      updateTimer();
+    }
+
+    document.getElementById("weightDate").value = todayISO();
+    document.getElementById("actDate").value = todayISO();
+    applyTheme(state.profile.theme || "auto");
+    renderAll();
+    setInterval(updateTimer, 1000);
+  </script>
+</body>
+</html>
